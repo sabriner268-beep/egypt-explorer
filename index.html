@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مستكشف مصر السياحي والأثري</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+    body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; color: #1e293b; }
+    .curved-path { stroke: #94a3b8; stroke-dasharray: 8; stroke-width: 4; fill: none; stroke-linecap: round; }
+    .level-btn { transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease; }
+    .level-btn:hover { filter: brightness(0.97); }
+    .level-btn.active { background-color: #0284c7; color: white; box-shadow: 0 0 0 4px #bae6fd; }
+    .level-btn.completed { background-color: #10b981; color: white; }
+    .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(226, 232, 240, 0.8); }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+
+    .guide-reel-frame {
+      width: 168px;
+      aspect-ratio: 9 / 16;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 3px solid #f59e0b;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.24);
+      background: #0f172a;
+      flex-shrink: 0;
+    }
+    .guide-reel-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-slate-50">
+
+  <div id="app-shell" class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-amber-700 via-amber-600 to-amber-800 text-white shadow-md p-4 flex flex-wrap justify-between items-center gap-3 z-10 shrink-0">
+      <div class="flex items-center space-x-3 space-x-reverse">
+        <i class="fa-solid fa-landmark text-3xl text-amber-200"></i>
+        <div>
+          <h1 class="text-xl font-bold tracking-wide">مستكشف مصر السياحي والأثري</h1>
+          <p class="text-xs text-amber-100">استكشف 27 محافظة بالبطاقات الأثرية، اختبر معلوماتك، وارتقِ بالمستويات!</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-4 bg-white/20 px-4 py-2 rounded-full backdrop-blur-md">
+          <div class="text-sm font-semibold">
+            <span>المستوى الحالي: </span>
+            <span id="current-level-display" class="text-amber-200 font-extrabold text-lg">1</span> / 27
+          </div>
+          <div class="text-sm font-semibold">
+            <span>المحافظات المكتملة: </span>
+            <span id="completed-count" class="text-emerald-300 font-extrabold text-lg">0</span>
+          </div>
+        </div>
+        <button type="button" onclick="openResetModal()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs md:text-sm font-bold px-4 py-2 rounded-full flex items-center gap-1.5 shadow transition">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>إعادة الضبط</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Layout -->
+    <div class="flex flex-1 overflow-hidden relative">
+
+      <!-- Sidebar Path -->
+      <aside id="sidebar-aside" class="w-28 md:w-36 bg-slate-100 border-l border-slate-200 flex flex-col items-center py-6 relative overflow-y-auto custom-scrollbar shrink-0 shadow-inner">
+        <h2 class="text-xs font-bold text-slate-500 mb-4 sticky top-0 bg-slate-100/90 py-1 w-full text-center backdrop-blur-sm z-20">المستويات</h2>
+        
+        <div class="relative flex flex-col items-center w-full" id="path-container">
+          <svg class="absolute top-0 left-0 w-full h-full pointer-events-none z-0" id="path-svg">
+            <path id="svg-line" class="curved-path" d="" />
+          </svg>
+        </div>
+      </aside>
+
+      <!-- Main Content View -->
+      <main id="main-content" class="flex-1 flex flex-col overflow-y-auto custom-scrollbar p-4 md:p-8 bg-slate-50 gap-8">
+
+        <!-- بانر فيديو المقدمة المدمج داخل الموقع (يبدأ بصوت مفتوح مرة واحدة) -->
+        <section id="intro-hero-section" class="glass-card rounded-2xl p-5 md:p-6 shadow-md border-2 border-amber-300/70 bg-gradient-to-l from-amber-50/90 via-white to-sky-50/60 flex flex-col md:flex-row items-center gap-6">
+          <div class="relative w-40 sm:w-44 aspect-[9/16] rounded-2xl overflow-hidden border-2 border-amber-500 shadow-lg bg-slate-900 shrink-0">
+            <video id="intro-video" src="character/video_1.mp4" autoplay playsinline preload="auto" class="w-full h-full object-cover block"></video>
+            <canvas id="intro-canvas-fallback" width="360" height="640" class="hidden w-full h-full object-cover block"></canvas>
+            <button type="button" id="intro-audio-gate-overlay" onclick="unlockIntroWithAudio()" class="hidden absolute inset-0 bg-slate-950/75 text-white flex flex-col items-center justify-center gap-2 p-3 text-center">
+              <i class="fa-solid fa-volume-high text-2xl text-amber-300"></i>
+              <span class="text-xs font-bold">اضغط لبدء المقدمة بالصوت</span>
+            </button>
+          </div>
+
+          <div class="flex-1 text-center md:text-right">
+            <span class="inline-block bg-amber-100 text-amber-900 text-xs font-bold px-3 py-1 rounded-full mb-3">
+              <i class="fa-solid fa-sparkles ml-1 text-amber-600"></i> أهلاً بك في رحلتك الأثرية
+            </span>
+            <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 mb-2">
+              اكتشف حضارة مصر في 27 محافظة
+            </h2>
+            <p class="text-slate-600 text-sm md:text-base leading-relaxed mb-5 max-w-2xl">
+              تبدأ المقدمة بصوت مفتوح تلقائيًا. بعد انتهائها لأول مرة يُفعّل زر استكشاف المحافظة الحالية، ولا يُشغّل فيديو المحافظة إلا عند الضغط عليه.
+            </p>
+            <div class="flex flex-wrap items-center justify-center md:justify-start gap-3">
+              <button type="button" id="intro-sound-btn" onclick="toggleIntroSound()" class="bg-slate-800 hover:bg-slate-900 text-amber-200 font-bold text-sm px-5 py-2.5 rounded-xl flex items-center gap-2 shadow transition">
+                <i class="fa-solid fa-volume-high" id="intro-sound-icon"></i>
+                <span id="intro-sound-text">كتم الصوت</span>
+              </button>
+              <button type="button" id="explore-current-gov-btn" disabled aria-disabled="true" onclick="scrollToGovernorateSection()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl flex items-center gap-2 shadow transition opacity-50 cursor-not-allowed">
+                <i class="fa-solid fa-arrow-down" id="explore-current-gov-icon"></i>
+                <span id="explore-current-gov-text">انتظر انتهاء المقدمة...</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Active Selected Governorate Banner -->
+        <section id="active-gov-section" class="glass-card rounded-2xl p-6 shadow-md border-2 border-amber-200/60 flex flex-col lg:flex-row gap-6 items-start">
+          <div class="relative w-full lg:w-[420px] shrink-0 group">
+            <img id="active-gov-img" src="" alt="" class="w-full h-64 object-cover rounded-xl shadow-lg border-2 border-amber-500/40 bg-amber-50">
+          </div>
+
+          <div class="flex-1 flex flex-col justify-between w-full">
+            <div>
+              <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="active-gov-level" class="bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1 rounded-full">المستوى 1</span>
+                  <span id="active-gov-category" class="bg-amber-100 text-amber-900 text-xs font-bold px-3 py-1 rounded-full">الطابع</span>
+                </div>
+                <span id="active-gov-status" class="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">قيد الاستكشاف</span>
+              </div>
+              <h2 id="active-gov-name" class="text-2xl font-extrabold text-slate-800 mb-2">--</h2>
+              <h3 id="active-monument-name" class="text-lg font-bold text-amber-700 mb-3">--</h3>
+              <p id="active-gov-desc" class="text-slate-600 text-sm leading-relaxed mb-5">--</p>
+            </div>
+
+            <!-- نافذة فيديو لغة الإشارة للمحافظات المتاحة فوق زر التسجيل الصوتي -->
+            <div id="sign-language-box" class="hidden mb-4 bg-slate-900 text-white rounded-xl p-3 border-2 border-amber-400/70 shadow-sm max-w-xs">
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="font-bold text-amber-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-hands-asl-interpreting"></i>
+                  <span>ترجمة لغة الإشارة</span>
+                </span>
+                <span id="sign-sync-badge" class="bg-white/15 text-amber-100 px-2 py-0.5 rounded-full text-[11px]">متزامن مع الصوت</span>
+              </div>
+              <video
+                id="sign-language-video"
+                src=""
+                playsinline
+                preload="metadata"
+                class="w-full h-44 object-cover rounded-lg bg-black border border-slate-700"
+              ></video>
+            </div>
+            
+            <div class="flex flex-wrap gap-3 items-center">
+              <button type="button" id="audio-btn" onclick="toggleAudio()" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 shadow-sm transition">
+                <i class="fa-solid fa-volume-high" id="audio-icon"></i>
+                <span id="audio-text">استمع للشرح الصوتي</span>
+              </button>
+
+              <button type="button" onclick="startQuiz()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 shadow-md transition">
+                <i class="fa-solid fa-graduation-cap"></i>
+                <span>أكمل مرحلة (بدء الاختبار)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- إطار الفيديو العمودي 9:16 بالجانب (1 إلى 27) -->
+          <aside id="gov-guide-reel-aside" class="hidden flex-col items-center gap-2 shrink-0 self-center lg:self-start">
+            <div class="guide-reel-frame">
+              <video id="gov-guide-reel-video" src="" playsinline preload="metadata"></video>
+            </div>
+            <button type="button" id="guide-reel-sound-btn" onclick="toggleGuideReelSound()" class="bg-slate-800 hover:bg-slate-900 text-amber-200 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-volume-high" id="guide-reel-sound-icon"></i>
+              <span id="guide-reel-sound-text">كتم الصوت</span>
+            </button>
+          </aside>
+        </section>
+
+        <!-- All Governorates Grid -->
+        <section>
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-map-location-dot text-amber-600"></i>
+              بطاقات المحافظات المصرية (27 محافظة)
+            </h3>
+            <span class="text-xs text-slate-500">اضغط على أي بطاقة لمعاينتها والاستماع للشرح</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="governorates-grid"></div>
+        </section>
+
+      </main>
+    </div>
+
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden p-6 text-center">
+      <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-4">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 class="text-xl font-extrabold text-slate-800 mb-2">إعادة الضبط؟</h3>
+      <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+        سيتم إلغاء كل ما فعلته وحفظته في الموقع وإعادة التقدم إلى البداية. هل أنت متأكد؟
+      </p>
+      <div class="flex gap-3 justify-center">
+        <button type="button" onclick="confirmResetAll()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 px-4 rounded-xl transition">
+          نعم، إعادة الضبط
+        </button>
+        <button type="button" onclick="closeResetModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-3 px-4 rounded-xl transition">
+          إلغاء
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz Modal -->
+  <div id="quiz-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col">
+      <div class="bg-gradient-to-r from-sky-600 to-sky-700 p-4 text-white flex justify-between items-center">
+        <div>
+          <h3 class="font-bold text-lg" id="quiz-gov-title">اختبار محافظة --</h3>
+          <p class="text-xs text-sky-100">درجة الاجتياز المطلوبة: 100/100 (كل سؤال = 20 درجة)</p>
+        </div>
+        <button type="button" onclick="closeQuiz()" class="text-white/80 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="p-6 flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex justify-between items-center mb-2 text-xs font-bold text-slate-500">
+            <span>السؤال <span id="q-num">1</span> من 5</span>
+            <span id="q-score">الدرجة الحالية: 0/100</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2 mb-6">
+            <div id="q-progress" class="bg-sky-600 h-2 rounded-full transition-all duration-300" style="width: 20%"></div>
+          </div>
+
+          <h4 id="question-text" class="text-lg font-bold text-slate-800 mb-6 leading-snug">--</h4>
+          <div id="options-container" class="flex flex-col gap-3"></div>
+        </div>
+        <div id="quiz-feedback" class="mt-4 p-3 rounded-xl text-center font-bold text-sm hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GOV_GUIDE_VIDEOS = {
+      1: 'character/1-m.mp4',
+      2: 'character/2-a.mp4',
+      3: 'character/3-r.mp4',
+      4: 'character/4-s.mp4',
+      5: 'character/5-n.mp4',
+      6: 'character/6-a.mp4',
+      7: 'character/7-s.mp4',
+      8: 'character/8-s.mp4',
+      9: 'character/9-s.mp4',
+      10: 'character/10-s.mp4',
+      11: 'character/11-r.mp4',
+      12: 'character/12-r.mp4',
+      13: 'character/13-s.mp4',
+      14: 'character/14-s.mp4',
+      15: 'character/15-r.mp4',
+      16: 'character/16-a.mp4',
+      17: 'character/17-m.mp4',
+      18: 'character/18-a.mp4',
+      19: 'character/19-a.mp4',
+      20: 'character/20-m.mp4',
+      21: 'character/21-m.mp4',
+      22: 'character/22-a.mp4',
+      23: 'character/23-a.mp4',
+      24: 'character/24-m.mp4',
+      25: 'character/25-a.mp4',
+      26: 'character/26-a.mp4',
+      27: 'character/27-a.mp4'
+    };
+    const GUIDE_VIDEO_DURATION_MS = 6000;
+
+    function generateARCardSVG(titleAr, subtitleEn, bgTheme) {
+      const themes = {
+        desert: { bg1: '#e6d3a7', bg2: '#c9ad74', scene: '#d97706' },
+        water:  { bg1: '#e6d3a7', bg2: '#c9ad74', scene: '#0284c7' },
+        stone:  { bg1: '#dfd3be', bg2: '#b8a688', scene: '#78716c' }
+      };
+      const t = themes[bgTheme] || themes.desert;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+        <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${t.bg1}"/><stop offset="100%" stop-color="${t.bg2}"/></linearGradient></defs>
+        <rect width="800" height="450" fill="url(#bg)"/>
+        <polygon points="400,110 240,255 560,255" fill="${t.scene}" opacity="0.85"/>
+        <text x="400" y="388" font-family="Cairo, Arial, sans-serif" font-weight="bold" font-size="24" fill="#451a03" text-anchor="middle">${titleAr}</text>
+        <text x="400" y="412" font-family="sans-serif" font-size="13" fill="#78350f" text-anchor="middle">${subtitleEn}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    const governorates = [
+      { id: 1, name: "القاهرة", category: "حديث (معاصر)", landmarksGreeting: "العاصمة الإدارية وبرج القاهرة والنيل والآثار التاريخية", monument: "برج القاهرة والنيل", desc: "يُعد برج القاهرة من أبرز المعالم الحديثة في قلب العاصمة على جزيرة الزمالك المطلّة على نهر النيل، ويوفر إطلالة بانورامية رائعة على القاهرة التاريخية والنيل.", img: "images/image1.jpg", audio: "audio/1.mp3", signVideo: "sign/1.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - برج القاهرة", "AR Activation Card: Cairo Tower (Cairo)", "water"), questions: [{q: "ما اسم القلعة الشهيرة في القاهرة؟", opts: ["قلعة قايتباي", "قلعة صلاح الدين", "قلعة طابا", "قلعة العريش"], ans: 1}, {q: "من أشهر المساجد الفاطمية بالقاهرة؟", opts: ["الجامع الأزهر", "مسجد المرسى أبو العباس", "مسجد السيد البدوي", "مسجد المعيني"], ans: 0}, {q: "ما اسم الشارع التاريخي الشهير بالقاهرة؟", opts: ["شارع فؤاد", "شارع المعز", "شارع كورنيش النيل", "شارع المحطة"], ans: 1}, {q: "في أي عصر تم بناء قلعة صلاح الدين؟", opts: ["العصر الأيوبي", "العصر الروماني", "العصر الحديث", "العصر الفرعوني"], ans: 0}, {q: "أي من المعالم التالية لا يقع بالقاهرة؟", opts: ["خان الخليلي", "بيت السحيمي", "عمود السواري", "باب زويلة"], ans: 2}] },
+      { id: 2, name: "الجيزة", category: "فرعوني قديم", landmarksGreeting: "الأهرامات وأبو الهول وهرم سقارة المدرج", monument: "أهرامات الجيزة وسقارة", desc: "عاصمة مصر القديمة وتضم أهرامات الجيزة الخالدة (خوفو وخفرع ومنقرع) وتمثال أبو الهول وهرم سقارة المدرج.", img: "images/image2.jpg", audio: "audio/2.mp3", signVideo: "sign/2.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - أهرامات الجيزة", "AR Activation Card: Giza Pyramids (Egypt)", "desert"), questions: [{q: "ما هو أكبر أهرامات الجيزة؟", opts: ["هرم خفرع", "هرم خوفو", "هرم منقرع", "هرم سقارة"], ans: 1}, {q: "ما اسم التمثال الشهير بالجيزة؟", opts: ["ممنون", "أبو الهول", "رمسيس الثاني", "نفرتيتي"], ans: 1}, {q: "أول هرم مدرج في التاريخ هو هرم:", opts: ["دهشور", "ميدوم", "سقارة", "خوفو"], ans: 2}, {q: "من باني الهرم الأوسط للجيزة؟", opts: ["خوفو", "خفرع", "منقرع", "سنفرو"], ans: 1}, {q: "تعتبر الأهرامات من آثار العصر:", opts: ["الفرعوني", "اليوناني", "الإسلامي", "الحديث"], ans: 0}] },
+      { id: 3, name: "الإسكندرية", category: "روماني / يوناني", landmarksGreeting: "عمود السواري والمسرح الروماني وقلعة قايتباي ومكتبة الإسكندرية", monument: "قلعة قايتباي وعمود السواري", desc: "عروس البحر المتوسط، تحتوي على قلعة قايتباي والمسرح الروماني وعمود السواري ومقابر كوم الشقافة ومكتبة الإسكندرية.", img: "images/image3.jpg", audio: "audio/3.mp3", signVideo: "sign/3.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - قلعة قايتباي", "AR Activation Card: Qaitbay Citadel (Alexandria)", "water"), questions: [{q: "أين تقع قلعة قايتباي؟", opts: ["الإسكندرية", "أسوان", "السويس", "قنا"], ans: 0}, {q: "ما اسم النصب الروماني الشهير بالإسكندرية؟", opts: ["عمود السواري", "مسلة الكرنك", "تمثال ممنون", "برج القاهرة"], ans: 0}, {q: "من أشهر المقابر الرومانية بالإسكندرية؟", opts: ["وادي الملوك", "كوم الشقافة", "البجوات", "الحواويش"], ans: 1}, {q: "تطل محافظة الإسكندرية على البحر:", opts: ["الأحمر", "المتوسط", "الميت", "الأسود"], ans: 1}, {q: "تأسست مكتبة الإسكندرية في العصر:", opts: ["البطلمي/اليوناني", "العثماني", "المملوكي", "الفاطمي"], ans: 0}] },
+      { id: 4, name: "الأقصر", category: "فرعوني قديم", landmarksGreeting: "طيبة ومعابد الكرنك ووادي الملوك ومعبد حتشبسوت", monument: "معابد الكرنك ووادي الملوك", desc: "عاصمة مصر القديمة (طيبة)، وتضم ثلث آثار العالم تقريباً منها معبد الكرنك ومعبد الأقصر ومعبد حتشبسوت ووادي الملوك.", img: "images/image4.jpg", audio: "audio/4.mp3", signVideo: "sign/4.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - معابد الكرنك", "AR Activation Card: Karnak Temple (Luxor)", "desert"), questions: [{q: "ما المعبد الذي تشتهر به مدينة الأقصر؟", opts: ["الكرنك", "أبو سمبل", "دندرة", "فيلة"], ans: 0}, {q: "أين يوجد وادي الملوك؟", opts: ["أسوان", "الأقصر", "الفيوم", "الجيزة"], ans: 1}, {q: "ما اسم المعبد الخاص بالملكة حتشبسوت؟", opts: ["الدير البحري", "الدير الأبيض", "دير المحرق", "معبد هيبس"], ans: 0}, {q: "ما اسم الطريق الأثري الذي يربط معبد الأقصر بالكرنك؟", opts: ["طريق الكباش", "طريق الملوك", "طريق النيل", "طريق الفراعنة"], ans: 0}, {q: "كانت الأقصر قديماً تسمى مدينة:", opts: ["منف", "طيبة", "أون", "بوتو"], ans: 1}] },
+      { id: 5, name: "أسوان", category: "نوبي", landmarksGreeting: "النوبة ومعبد فيلة ومعبد أبو سمبل والسد العالي", monument: "معبد أبو سمبل وجزيرة فيلة", desc: "بوابة مصر الجنوبية، وتضم معبد أبو سمبل الكبير والمعبد الغارق في جزيرة فيلة ومعبد كوم أمبو وإدفو والسد العالي.", img: "images/image5.jpg", audio: "audio/5.mp3", signVideo: "sign/5.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - معبد أبو سمبل، أسوان", "AR Activation Card: Abu Simbel Temple (Aswan)", "water"), questions: [{q: "ما المعبد الأثري الشهير المنحوت في الصخر بأسوان؟", opts: ["أبو سمبل", "الكرنك", "دندرة", "سقارة"], ans: 0}, {q: "أين يقع معبد فيلة؟", opts: ["الأقصر", "أسوان", "سوهاج", "مطروح"], ans: 1}, {q: "ما اسم المشروع الهندسي الحديث الشهير بأسوان؟", opts: ["قناطر أسيوط", "السد العالي", "نفق الشهيد أحمد حمدي", "برج القاهرة"], ans: 1}, {q: "أي من المعابد التالية يقع في أسوان؟", opts: ["معبد كوم أمبو", "معبد هيبس", "معبد أبيدوس", "معبد قصر قارون"], ans: 0}, {q: "ما هي الجزيرة الأثرية الواقعة بنهر النيل بأسوان؟", opts: ["إلفنتين", "الزمالك", "الروضة", "تيران"], ans: 0}] },
+      { id: 6, name: "البحيرة", category: "حديث (معاصر)", landmarksGreeting: "مدينة رشيد الأثرية وقلعة قايتباي وتل الفراعين", monument: "قلعة قايتباي برشيد ومنازلها الأثرية", desc: "تضم مدينة رشيد الأثرية الشهيرة بالبحيرة قلعة قايتباي والمنازل العثمانية التاريخية وتل الفراعين (بوتو).", img: "images/image6.jpg", audio: "audio/6.mp3", signVideo: "sign/6.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - قلعة قايتباي برشيد", "AR Activation Card: Qaitbay Citadel Rashid", "water"), questions: [{q: "في أي مدينة بالبحيرة توجد قلعة قايتباي الثانية؟", opts: ["دمنهور", "رشيد", "إدكو", "كفر الدوار"], ans: 1}, {q: "ما المكان الأثري الفرعوني بالبحيرة؟", opts: ["تل الفراعين (بوتو)", "تل بسطة", "تل العمارنة", "بني حسن"], ans: 0}, {q: "تم اكتشاف حجر رشيد الشهير في محافظة:", opts: ["البحيرة", "الإسكندرية", "القاهرة", "دمياط"], ans: 0}, {q: "تشتهر مدينة رشيد بمنازلها الأثرية من العصر:", opts: ["العثماني", "الروماني", "الفرعوني", "الحديث"], ans: 0}, {q: "عاصمة محافظة البحيرة هي مدينة:", opts: ["دمنهور", "رشيد", "أبو حماد", "شبين الكوم"], ans: 0}] },
+      { id: 7, name: "الفيوم", category: "روماني / يوناني", landmarksGreeting: "بورتريهات الفيوم وكرانيس ووادي الحيتان وهرم هوارة", monument: "وادي الحيتان وهرم هوارة", desc: "واحة مصر القديمة وتضم محمية وادي الحيتان العالمية المصنفة باليونسكو وهرم هوارة وهرم اللاهون وقصر قارون.", img: "images/image7.jpg", audio: "audio/7.mp3", signVideo: "sign/7.mp4", fallbackImg: generateARCardSVG("وادي الحيتان - التراث الطبيعي العالمي", "AR Activation Card: Wadi Al-Hitan (Fayoum)", "desert"), questions: [{q: "ما اسم المحمية الطبيعية العالمية الشهيرة بالفيوم؟", opts: ["وادي الحيتان", "وادي الريان", "راس محمد", "نبق"], ans: 0}, {q: "من أهرامات الفيوم الشهيرة هرم:", opts: ["هوارة", "خوفو", "زوسر", "أبو رواش"], ans: 0}, {q: "أين يقع قصر قارون؟", opts: ["الفيوم", "بني سويف", "المنيا", "الوادي الجديد"], ans: 0}, {q: "ما اسم البحيرة الطبيعية الشهيرة بالفيوم؟", opts: ["بحيرة قارون", "بحيرة ناصر", "بحيرة البردويل", "بحيرة المنزلة"], ans: 0}, {q: "تشتهر الفيوم بسواقي المياه وتسمى سواقي:", opts: ["الهدير", "النيل", "الفيوم", "الفراعنة"], ans: 0}] },
+      { id: 8, name: "قنا", category: "فرعوني قديم", landmarksGreeting: "معبد دندرة الرائع ونقوشه الفرعونية الخالدة", monument: "معبد دندرة", desc: "تضم معبد دندرة الرائع والمخصص للإلهة حتحور، والذي يمتاز بسقوفه الملونة ونقوشه الفرعونية الخالدة.", img: "images/image8.jpg", audio: "audio/8.mp3", signVideo: "sign/8.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - معبد دندرة", "AR Activation Card: Dendera Temple (Qena)", "desert"), questions: [{q: "ما المعبد الشهير الذي تقع به محافظة قنا؟", opts: ["معبد دندرة", "معبد إدفو", "معبد الكرنك", "معبد فيلة"], ans: 0}, {q: "المعبودة الشهيرة التي بني لها معبد دندرة هي:", opts: ["حتحور", "إيزيس", "سخمت", "ماعت"], ans: 0}, {q: "من المدن التاريخية في محافظة قنا مدينة:", opts: ["قوص", "ملوي", "جرجا", "أبو تيج"], ans: 0}, {q: "يتميز معبد دندرة بنقوشه وسقوفه:", opts: ["الملونة الخالدة", "الخشبية", "الرخامية", "الذهبية"], ans: 0}, {q: "تقع محافظة قنا في منطقة مصر:", opts: ["العليا (الصعيد)", "الوسطى", "السفلية (الدلتا)", "الساحلية"], ans: 0}] },
+      { id: 9, name: "سوهاج", category: "فرعوني قديم", landmarksGreeting: "معبد أبيدوس والدير الأبيض والدير الأحمر ومقابر الحواويش", monument: "معبد أبيدوس والدير الأبيض", desc: "مركز تاريخي هام يضم معبد أبيدوس للأسرات الملكية والدير الأبيض والدير الأحمر ومقابر الحواويش.", img: "images/image9.jpg", audio: "audio/9.mp3", signVideo: "sign/9.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - الدير الأبيض", "AR Activation Card: White Monastery (Sohag)", "stone"), questions: [{q: "ما اسم المعبد الفرعوني الشهير بسوهاج؟", opts: ["أبيدوس", "الكرنك", "دندرة", "أبو سمبل"], ans: 0}, {q: "من الأديرة الأثرية الشهيرة بسوهاج الدير:", opts: ["الأبيض", "المحرق", "دير سانت كاترين", "دير الأنبا أنطونيوس"], ans: 0}, {q: "ما اسم التمثال الضخم لملكة فرعونية بسوهاج؟", opts: ["ميريت آمون", "نفرتيتي", "حاتشبسوت", "كليوباترا"], ans: 0}, {q: "تقع مقابر الحواويش الأثرية في محافظة:", opts: ["سوهاج", "أسيوط", "قنا", "الأقصر"], ans: 0}, {q: "الدير الأحمر في سوهاج يعود للعصر:", opts: ["القبطي", "الفرعوني", "الإسلامي", "الحديث"], ans: 0}] },
+      { id: 10, name: "المنيا", category: "فرعوني قديم", landmarksGreeting: "تل العمارنة ومقابر بني حسن وتونا الجبل", monument: "بني حسن وتل العمارنة", desc: "عروس الصعيد، تضم مقابر بني حسن الفرعونية وتل العمارنة عاصمة إخناتون ومقابر تونا الجبل الأثرية.", img: "images/image10.jpg", audio: "audio/10.mp3", signVideo: "sign/10.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - تل العمارنة", "AR Activation Card: Amarna & Beni Hasan (Minya)", "desert"), questions: [{q: "ما اسم العاصمة الفرعونية القديمة لإخناتون بالمنيا؟", opts: ["تل العمارنة", "طيبة", "منف", "بوتو"], ans: 0}, {q: "توجد مقابر بني حسن الأثرية في محافظة:", opts: ["المنيا", "أسيوط", "بني سويف", "الفيوم"], ans: 0}, {q: "من المناطق الأثرية بالمنيا التي تضم مقابر الحيوانات المقدسة:", opts: ["تونا الجبل", "سقارة", "دهشور", "كوم الشقافة"], ans: 0}, {q: "الملك الفرعوني الذي دعا للتوحيد من المنيا هو:", opts: ["إخناتون", "رمسيس الثاني", "توت عنخ آمون", "أحمس"], ans: 0}, {q: "تلقب المنيا بـ:", opts: ["عروس الصعيد", "عروس البحر المتوسط", "زهرة الجبل", "مدينة الشمس"], ans: 0}] },
+      { id: 11, name: "الوادي الجديد", category: "روماني / يوناني", landmarksGreeting: "معبد هيبس ومقابر البجوات ومعبد دوش والواحات", monument: "معبد هيبس ومقابر البجوات", desc: "أكبر محافظات مصر مساحة، وتضم معبد هيبس في الخارجة ومقابر البجوات المسيحية الأثرية ومعبد دوش.", img: "images/image11.jpg", audio: "audio/11.mp3", signVideo: "sign/11.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - معبد هيبس", "AR Activation Card: Hibis Temple (New Valley)", "desert"), questions: [{q: "ما اسم المعبد الأثري الفرعوني في واحة الخارجة؟", opts: ["معبد هيبس", "معبد دندرة", "معبد إدفو", "معبد فيلة"], ans: 0}, {q: "ما اسم الجبانة المسيحية القديمة بالوادي الجديد؟", opts: ["البجوات", "الحواويش", "كوم الشقافة", "سقارة"], ans: 0}, {q: "أكبر محافظة مصرية مساحة هي محافظة:", opts: ["الوادي الجديد", "مطروح", "البحر الأحمر", "أسوان"], ans: 0}, {q: "من الواحات الشهيرة بالوادي الجديد واحة:", opts: ["الداخلة والخارجة", "سيوة", "الفرافرة فقط", "الفيوم"], ans: 0}, {q: "يقع معبد دوش الأثري في واحة:", opts: ["باريس", "سيوة", "الباويطي", "البحرية"], ans: 0}] },
+      { id: 12, name: "جنوب سيناء", category: "حديث (معاصر)", landmarksGreeting: "شرم الشيخ ودير سانت كاترين وجبل موسى ورأس محمد", monument: "دير سانت كاترين وجبل موسى", desc: "أرض الفيروز، تضم دير سانت كاترين أقدم الأديرة المأهولة في العالم وجبل موسى وقلعة صلاح الدين بطابا.", img: "images/image12.jpg", audio: "audio/12.mp3", signVideo: "sign/12.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - دير سانت كاترين", "AR Activation Card: St. Catherine Monastery", "stone"), questions: [{q: "أين يقع دير سانت كاترين الأثري؟", opts: ["جنوب سيناء", "شمال سيناء", "السويس", "مطروح"], ans: 0}, {q: "ما الجبل الشهير الذي كلم الله عليه نبي الله موسى؟", opts: ["جبل موسى", "جبل العوينات", "جبل علبة", "جبل القطراني"], ans: 0}, {q: "أين تقع قلعة صلاح الدين الأيوبي في سيناء؟", opts: ["جزيرة فرعون بطابا", "العريش", "طور سيناء", "دهب"], ans: 0}, {q: "ما اسم المحمية البحرية العالمية بجنوب سيناء؟", opts: ["رأس محمد", "وادي الحيتان", "العميد", "اشتوم الجميل"], ans: 0}, {q: "تلقب سيناء بـ:", opts: ["أرض الفيروز", "عروس الصعيد", "بلد الذهب", "مدينة السلام"], ans: 0}] },
+      { id: 13, name: "أسيوط", category: "صعيدي", landmarksGreeting: "دير المحرق وقصر ألكسان وقنطرة المجذوب وتراث الصعيد الأصيل", monument: "دير المحرق وقصر ألكسان", desc: "عاصمة الصعيد الأوسط، تضم دير المحرق التاريخي بالقوصية وقصر ألكسان باشا الأثري وقنطرة المجذوب.", img: "images/image13.jpg", audio: "audio/13.mp3", signVideo: "sign/13.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - دير المحرق وقنطرة المجذوب", "AR Activation Card: Al-Muharraq Monastery (Asyut)", "stone"), questions: [{q: "من الأديرة الشهيرة التي زارتها العائلة المقدسة بأسيوط؟", opts: ["دير المحرق", "دير سانت كاترين", "دير الأنبا بولا", "الدير الأبيض"], ans: 0}, {q: "ما القصر الأثري المطل على النيل بمدينة أسيوط؟", opts: ["قصر ألكسان باشا", "قصر عابدين", "قصر المنتزه", "قصر قارون"], ans: 0}, {q: "تقع محمية وادي الأسيوطي في محافظة:", opts: ["أسيوط", "سوهاج", "المنيا", "قنا"], ans: 0}, {q: "من القناطر القديمة الشهيرة بأسيوط قنطرة:", opts: ["المجذوب", "إسنا", "نجع حمادي", "دهشور"], ans: 0}, {q: "تقع منطقة مير الأثرية في مدينة:", opts: ["القوصية", "أبو تيج", "منفلوط", "ديروط"], ans: 0}] },
+      { id: 14, name: "بني سويف", category: "فرعوني قديم", landmarksGreeting: "هرم ميدوم وكهف وادي سنور وإهناسيا", monument: "هرم ميدوم وكهف سنور", desc: "بوابة الصعيد الشمالية، وتضم هرم ميدوم المدرج الفريد الذي بناه الملك سنفرو، ومحمية كهف وادي سنور.", img: "images/image14.jpg", audio: "audio/14.mp3", signVideo: "sign/14.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - هرم ميدوم", "AR Activation Card: Meidum Pyramid (Beni Suef)", "desert"), questions: [{q: "ما اسم الهرم الأثري الشهير ببني سويف؟", opts: ["هرم ميدوم", "هرم زوسر", "هرم هوارة", "هرم اللاهون"], ans: 0}, {q: "من بنى هرم ميدوم؟", opts: ["الملك سنفرو", "الملك خوفو", "الملك زوسر", "الملك أحمس"], ans: 0}, {q: "ما الكهف الأثري الطبيعي الشهير ببني سويف؟", opts: ["كهف سنور", "كهف الجارة", "كهف الفرافرة", "كهف الوحوش"], ans: 0}, {q: "تقع بني سويف شمال محافظة:", opts: ["المنيا", "الفيوم", "الجيزة", "القاهرة"], ans: 0}, {q: "من المناطق الأثرية الأخرى ببني سويف منطقة:", opts: ["إهناسيا", "تل العمارنة", "أبيدوس", "سقارة"], ans: 0}] },
+      { id: 15, name: "مطروح", category: "روماني / يوناني", landmarksGreeting: "معبد آمون بسيوة وحمامات كليوباترا وشواطئ مطروح", monument: "معبد آمون بسيوة وأديرة وادي النطرون", desc: "تضم واحة سيوة التاريخية ومعبد التنبؤات (آمون) الذي زاره الإسكندر الأكبر وشاطئ كليوباترا التاريخي.", img: "images/image15.jpg", audio: "audio/15.mp3", signVideo: "sign/15.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - معبد آمون بسيوة", "AR Activation Card: Temple of the Oracle (Siwa)", "desert"), questions: [{q: "أين يقع معبد التنبؤات الذي زاره الإسكندر الأكبر؟", opts: ["واحة سيوة (مطروح)", "الفيوم", "الأقصر", "الخارجة"], ans: 0}, {q: "تضم مطروح أديرة مسيحية تاريخية بالقرب من منطقة:", opts: ["وادي النطرون", "دير المحرق", "دير درنكة", "بني حسن"], ans: 0}, {q: "من الشواطئ التاريخية بمطروح شاطئ:", opts: ["كليوباترا", "المعادي", "ستانلي", "الغرام فقط"], ans: 0}, {q: "تطل مطروح على الساحل:", opts: ["الشمالي الغربي", "الشرقي", "الجنوبي", "البحر الأحمر"], ans: 0}, {q: "عاصمة واحة سيوة هي مدينة:", opts: ["سيوة", "مرسى مطروح", "العلمين", "الضبعة"], ans: 0}] },
+      { id: 16, name: "الشرقية", category: "فرعوني قديم", landmarksGreeting: "صان الحجر وتل بسطة ومسجد سادات قريش", monument: "تل بسطة وصان الحجر", desc: "تضم عواصم مصر القديمة مثل تل بسطة (بوباستيس) وصان الحجر (تانيس) ومسجد سادات قريش أقدم مساجد مصر.", img: "images/image16.jpg", audio: "audio/16.mp3", signVideo: "sign/16.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - تل بسطة", "AR Activation Card: Tell Basta (Sharqia)", "desert"), questions: [{q: "ما اسم العاصمة الفرعونية القديمة بالشرقية؟", opts: ["صان الحجر (تانيس)", "طيبة", "منف", "أون"], ans: 0}, {q: "المنطقة الأثرية الشهيرة بمدينة الزقازيق هي:", opts: ["تل بسطة", "تل العمارنة", "تل أتريب", "تل الفراعين"], ans: 0}, {q: "ما اسم أقدم مسجد في مصر والشرقية؟", opts: ["سادات قريش", "عمرو بن العاص", "الأزهر", "السيد البدوي"], ans: 0}, {q: "رمز محافظة الشرقية هو:", opts: ["الحصان العربي", "النسر", "المركب", "الشمس"], ans: 0}, {q: "عاصمة محافظة الشرقية هي مدينة:", opts: ["الزقازيق", "بلبيس", "فاقوس", "أبو كبير"], ans: 0}] },
+      { id: 17, name: "البحر الأحمر", category: "حديث (معاصر)", landmarksGreeting: "مدينة الغردقة وشواطئها الخلابة ودير الأنبا أنطونيوس وميناء القصير", monument: "دير الأنبا أنطونيوس وميناء القصير", desc: "تضم أقدم أديرة العالم دير الأنبا أنطونيوس ودير الأنبا بولا وقلعة وميناء القصير التاريخي العثماني.", img: "images/image17.jpg", audio: "audio/17.mp3", signVideo: "sign/17.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - دير الأنبا أنطونيوس", "AR Activation Card: Monastery of St. Anthony", "water"), questions: [{q: "ما اسم أقدم دير مأهول في العالم برأس غارب؟", opts: ["دير الأنبا أنطونيوس", "دير سانت كاترين", "دير المحرق", "الدير الأبيض"], ans: 0}, {q: "من الموانئ والقلعات التاريخية بالبحر الأحمر قلعة:", opts: ["القصير", "قايتباي", "صلاح الدين", "العريش"], ans: 0}, {q: "عاصمة محافظة البحر الأحمر هي مدينة:", opts: ["الغردقة", "سفاجا", "مرسى علم", "القصير"], ans: 0}, {q: "يقع دير الأنبا بولا في محافظة:", opts: ["البحر الأحمر", "جنوب سيناء", "السويس", "قنا"], ans: 0}, {q: "تشتهر محافظة البحر الأحمر بالسياحة:", opts: ["الشاطئية والأثرية", "الزراعية فقط", "الصناعية", "الريفية"], ans: 0}] },
+      { id: 18, name: "الدقهلية", category: "حديث (معاصر)", landmarksGreeting: "مدينة المنصورة ودار ابن لقمان ومسجد الصالح أيوب", monument: "مسجد الصالح أيوب ودار ابن لقمان", desc: "تقع الدقهلية في منطقة الدلتا وعاصمتها مدينة المنصورة، وتحتضن مسجد الصالح أيوب التاريخي ودار ابن لقمان الشهيرة التي شهدت أسر الملك الفرنسي لويس التاسع.", img: "images/image18.jpg", audio: "audio/18.mp3", signVideo: "sign/18.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - دار ابن لقمان", "AR Activation Card: Dar Ibn Luqman (Mansoura)", "stone"), questions: [{q: "أين تقع دار ابن لقمان التاريخية؟", opts: ["المنصورة (الدقهلية)", "طنطا", "الزقازيق", "دمياط"], ans: 0}, {q: "أي ملك تم أسره في دار ابن لقمان؟", opts: ["لويس التاسع", "ريتشارد قلب الأسد", "نابليون", "كليبر"], ans: 0}, {q: "عاصمة محافظة الدقهلية هي مدينة:", opts: ["المنصورة", "ميت غمر", "دكرنس", "طلخا"], ans: 0}, {q: "من المساجد التاريخية القديمة بالدقهلية مسجد:", opts: ["الصالح أيوب", "المرسى أبو العباس", "الرفاعي", "السيدة زينب"], ans: 0}, {q: "تقع الدقهلية في منطقة:", opts: ["الدلتا", "الصعيد", "سيناء", "الصحراء الغربية"], ans: 0}] },
+      { id: 19, name: "الغربية", category: "حديث (معاصر)", landmarksGreeting: "مدينة طنطا ومسجد السيد أحمد البدوي وبهبيت الحجارة والمحلة الكبرى", monument: "مسجد السيد أحمد البدوي وبهبيت الحجارة", desc: "تقع الغربية في قلب الدلتا وعاصمتها مدينة طنطا التي تحتضن مسجد السيد أحمد البدوي، كما تضم منطقة بهبيت الحجارة الأثرية الفرعونية في سمنود، وتعد المحلة الكبرى قلعة صناعة الغزل والنسيج في مصر.", img: "images/image19.jpg", audio: "audio/19.mp3", signVideo: "sign/19.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - مسجد السيد البدوي", "AR Activation Card: Al-Badawi Mosque (Tanta)", "stone"), questions: [{q: "أين يقع مسجد السيد أحمد البدوي؟", opts: ["طنطا (الغربية)", "المنصورة", "دمنهور", "الزقازيق"], ans: 0}, {q: "ما اسم المنطقة الأثرية الفرعونية بمدينة سمنود؟", opts: ["بهبيت الحجارة", "تل بسطة", "صان الحجر", "بوتو"], ans: 0}, {q: "عاصمة محافظة الغربية هي مدينة:", opts: ["طنطا", "المحلة الكبرى", "زفتى", "كفر الزيات"], ans: 0}, {q: "تعد المحلة الكبرى التابعة للغربية قلعة صناعة:", opts: ["الغزل والنسيج", "السيراميك", "الأثاث", "الحديد"], ans: 0}, {q: "تقع محافظة الغربية في قلب:", opts: ["الدلتا", "الصعيد", "سيناء", "الساحل الشمالي"], ans: 0}] },
+      { id: 20, name: "القليوبية", category: "حديث (معاصر)", landmarksGreeting: "القناطر الخيرية وتل أتريب ومدينة بنها على النيل", monument: "القناطر الخيرية وتل أتريب", desc: "تتخذ القليوبية من مدينة بنها الملقبة ببنها العسل عاصمة لها، وتضم التل الأثري الفرعوني المعروف بتل أتريب كما تحتضن القناطر الخيرية التي بناها محمد علي باشا بالقرب من مجرى نهر النيل.", img: "images/image20.jpg", audio: "audio/20.mp3", signVideo: "sign/20.mp4", fallbackImg: generateARCardSVG("القناطر الخيرية - التراث المائي المعماري", "AR Activation Card: Kanater El-Kheria (Egypt)", "water"), questions: [{q: "من بنى القناطر الخيرية بالقليوبية؟", opts: ["محمد علي باشا", "صلاح الدين", "الظاهر بيبرس", "الخديوي إسماعيل"], ans: 0}, {q: "ما اسم التل الأثري الفرعوني بمدينة بنها؟", opts: ["تل أتريب", "تل بسطة", "تل العمارنة", "تل الفراعين"], ans: 0}, {q: "عاصمة محافظة القليوبية هي مدينة:", opts: ["بنها", "شبرا الخيمة", "قليوب", "شبين القناطر"], ans: 0}, {q: "تلقب مدينة بنها بـ بنها:", opts: ["العسل", "الذهب", "السكر", "الورد"], ans: 0}, {q: "تقع القناطر الخيرية بالقرب من مجرى نهر:", opts: ["النيل", "قناة السويس", "البحر المتوسط", "ترعة الإسماعيلية"], ans: 0}] },
+      { id: 21, name: "بورسعيد", category: "حديث (معاصر)", landmarksGreeting: "قناة السويس ومبنى هيئة قناة السويس وفنار بورسعيد التاريخي", monument: "مبنى هيئة قناة السويس وفنار بورسعيد", desc: "تلقب بورسعيد بمدينة البسالة وتقع عند المدخل الشمالي لقناة السويس، وتضم نصب الجندي المجهول ومبنى هيئة قناة السويس التاريخي ذو القبة الخضراء، بالإضافة إلى فنار بورسعيد أول فنار بني بالخرسانة المسلحة في العالم.", img: "images/image21.jpg", audio: "audio/21.mp3", signVideo: "sign/21.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - مبنى هيئة قناة السويس", "AR Activation Card: Suez Canal Authority (Port Said)", "water"), questions: [{q: "أول فنار بني بالخرسانة المسلحة في العالم هو فنار:", opts: ["بورسعيد", "الإسكندرية", "البرلس", "رأس غارب"], ans: 0}, {q: "ما المبنى التاريخي الشهير ذو القبة الخضراء ببورسعيد؟", opts: ["مبنى هيئة قناة السويس", "مجمع المحاكم", "قصر الثقافة", "مبنى المحافظة"], ans: 0}, {q: "تقع بورسعيد عند المدخل:", opts: ["الشمالي لقناة السويس", "الجنوبي لقناة السويس", "الغربي للنيل", "الشرقي لسيناء"], ans: 0}, {q: "ما اسم النصب التذكاري الشهير ببورسعيد؟", opts: ["نصب الجندي المجهول", "مسلة رمسيس", "برج التجارة", "تمثال النهضة"], ans: 0}, {q: "تلقب بورسعيد بـ مدينة:", opts: ["البسالة", "الشمس", "الفيروز", "الذهب"], ans: 0}] },
+      { id: 22, name: "السويس", category: "حديث (معاصر)", landmarksGreeting: "خليج السويس وعيون موسى ونفق الشهيد أحمد حمدي", monument: "عيون موسى ونفق الشهيد أحمد حمدي", desc: "تلقب السويس بمدينة الأبطال وتقع عند المدخل الجنوبي لقناة السويس مطلة على خليج السويس، وتضم عيون موسى المائية التاريخية ونفق الشهيد أحمد حمدي الممتد تحت قناة السويس.", img: "images/image22.jpg", audio: "audio/22.mp3", signVideo: "sign/22.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - عيون موسى", "AR Activation Card: Moses Springs (Suez)", "water"), questions: [{q: "تقع السويس عند المدخل:", opts: ["الجنوبي لقناة السويس", "الشمالي لقناة السويس", "الغربي للدلتا", "الشرقي لأسوان"], ans: 0}, {q: "من المعالم التاريخية المائية بالسويس:", opts: ["عيون موسى", "بحيرة قارون", "بحيرة البرلس", "وادي الريان"], ans: 0}, {q: "ما النفق الشهير الذي يربط السويس بسيناء؟", opts: ["نفق الشهيد أحمد حمدي", "نفق الأزهر", "نفق المترو", "نفق الهرم"], ans: 0}, {q: "تلقب السويس بـ مدينة:", opts: ["الأبطال", "الزهور", "الذهب", "النور"], ans: 0}, {q: "تطل السويس على:", opts: ["خليج السويس", "البحر المتوسط", "بحيرة ناصر", "نهر النيل"], ans: 0}] },
+      { id: 23, name: "دمياط", category: "حديث (معاصر)", landmarksGreeting: "مصيف رأس البر وصناعة الأثاث ومسجد البحر ولسان التمساح", monument: "مسجد البحر ومدينة دمياط الأثرية", desc: "تقع دمياط عند التقاء فرع النيل بالبحر المتوسط وتشتهر بصناعة الأثاث والحلويات، وتضم مسجد البحر التاريخي ومصيف رأس البر ولسان التمساح.", img: "images/image23.jpg", audio: "audio/23.mp3", signVideo: "sign/23.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - دمياط ورأس البر", "AR Activation Card: Damietta & Ras El-Bar", "water"), questions: [{q: "تشتهر محافظة دمياط بصناعة:", opts: ["الأثاث والحلويات", "السجاد اليدوي", "الزجاج", "النحاس"], ans: 0}, {q: "من أشهر المصايف في دمياط:", opts: ["رأس البر", "بلطيم", "المنتزه", "العيون"], ans: 0}, {q: "من المساجد الأثرية الشهيرة بدمياط:", opts: ["مسجد البحر", "مسجد الرفاعي", "مسجد السلطان حسن", "مسجد عمرو"], ans: 0}, {q: "تقع دمياط عند التقاء فرع النيل بالبحر:", opts: ["المتوسط", "الأحمر", "الميت", "العربي"], ans: 0}, {q: "ما الظاهرة الجغرافية الشهيرة عند مصب دمياط؟", opts: ["لسان التمساح", "وادي الحيتان", "كهف سنور", "جبل موسى"], ans: 0}] },
+      { id: 24, name: "الإسماعيلية", category: "حديث (معاصر)", landmarksGreeting: "قناة السويس وبحيرة التمساح والحدائق والمتنزهات", monument: "قناة السويس وبحيرة التمساح", desc: "تُعرف الإسماعيلية بمدينة السحر والجمال والحدائق، وتقع على ضفاف بحيرة التمساح وقناة السويس وتضم متحف الإسماعيلية ومنازل الديليسبس التاريخية.", img: "images/image24.jpg", audio: "audio/24.mp3", signVideo: "sign/24.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - الإسماعيلية", "AR Activation Card: Ismailia & Lake Timsah", "water"), questions: [{q: "تلقب الإسماعيلية بـ:", opts: ["مدينة السحر والجمال", "عروس الصعيد", "مدينة البسالة", "أرض الفيروز"], ans: 0}, {q: "تقع الإسماعيلية على ضفاف بحيرة:", opts: ["التمساح", "قارون", "ناصر", "البردويل"], ans: 0}, {q: "تمر عبر محافظة الإسماعيلية:", opts: ["قناة السويس", "قناطر أسيوط", "السد العالي", "ترعة المحمودية"], ans: 0}, {q: "تشتهر الإسماعيلية بكثرة:", opts: ["الحدائق والمتنزهات", "الأهرامات", "المعابد الفرعونية", "الواحات"], ans: 0}, {q: "تقع الإسماعيلية بين بورسعيد و:", opts: ["السويس", "أسوان", "مطروح", "الفيوم"], ans: 0}] },
+      { id: 25, name: "المنوفية", category: "حديث (معاصر)", landmarksGreeting: "مدينة شبين الكوم وقرية دنشواي ومتحف التراث المنوفي", monument: "مدينة دنشواي ومتحف التراث المنوفي", desc: "تقع المنوفية في قلب الدلتا وعاصمتها شبين الكوم، وتضم قرية دنشواي التاريخية ومسجد سيدي شبل ومتحف التراث المنوفي.", img: "images/image25.jpg", audio: "audio/25.mp3", signVideo: "sign/25.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - المنوفية", "AR Activation Card: Menoufia Heritage", "stone"), questions: [{q: "عاصمة محافظة المنوفية هي مدينة:", opts: ["شبين الكوم", "الزقازيق", "بنها", "طنطا"], ans: 0}, {q: "من القرى التاريخية الشهيرة بالمنوفية:", opts: ["دنشواي", "سيوة", "الداخلة", "رشيد"], ans: 0}, {q: "تقع محافظة المنوفية في:", opts: ["الدلتا", "الصعيد", "سيناء", "الصحراء الشرقية"], ans: 0}, {q: "من معالم مدينة الشهداء بالمنوفية:", opts: ["متحف التراث المنوفي", "معبد الكرنك", "قلعة قايتباي", "دير سانت كاترين"], ans: 0}, {q: "تقع المنوفية بين فرعي النيل:", opts: ["دمياط ورشيد", "النيل الأزرق والأبيض", "خليج السويس والعقبة", "دجلة والفرات"], ans: 0}] },
+      { id: 26, name: "كفر الشيخ", category: "حديث (معاصر)", landmarksGreeting: "مصيف بلطيم وبحيرة البرلس وتل الفراعين ومدينة فوه الأثرية", monument: "تل الفراعين وبحيرة البرلس", desc: "تقع كفر الشيخ شمال الدلتا وتضم مدينة فوه التاريخية ذات المساجد والمآذن الأثرية، وتل الفراعين الأثري، ومحمية بحيرة البرلس.", img: "images/image26.jpg", audio: "audio/26.mp3", signVideo: "sign/26.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - كفر الشيخ وفوه", "AR Activation Card: Kafr El-Sheikh & Fouh", "water"), questions: [{q: "تضم كفر الشيخ محمية بحيرة:", opts: ["البرلس", "قارون", "ناصر", "التمساح"], ans: 0}, {q: "تشتهر مدينة فوه بكثرة:", opts: ["المساجد الأثرية والمآذن", "الأهرامات", "المعابد النوبية", "الواحات"], ans: 0}, {q: "تقع محافظة كفر الشيخ في:", opts: ["شمال الدلتا", "أقصى الجنوب", "جنوب سيناء", "الصحراء الغربية"], ans: 0}, {q: "من المناطق الأثرية في كفر الشيخ:", opts: ["تل الفراعين", "وادي الملوك", "أبو سمبل", "دندرة"], ans: 0}, {q: "تطل كفر الشيخ شمالاً على البحر:", opts: ["المتوسط", "الأحمر", "الأسود", "الميت"], ans: 0}] },
+      { id: 27, name: "شمال سيناء", category: "حديث (معاصر)", landmarksGreeting: "مدينة العريش وقلعة العريش وبحيرة البردويل ومحمية الزرانيق", monument: "قلعة العريش وبحيرة البردويل", desc: "تقع شمال سيناء على ساحل البحر المتوسط وتضم قلعة العريش التاريخية ومحمية بحيرة البردويل ومحمية الزرانيق ومسار العائلة المقدسة.", img: "images/image27.jpg", audio: "audio/27.mp3", signVideo: "sign/27.mp4", fallbackImg: generateARCardSVG("بطاقة تفعيل الواقع المعزز - شمال سيناء", "AR Activation Card: North Sinai & El-Arish", "water"), questions: [{q: "عاصمة محافظة شمال سيناء هي مدينة:", opts: ["العريش", "طور سيناء", "شرم الشيخ", "دهب"], ans: 0}, {q: "تضم شمال سيناء بحيرة:", opts: ["البردويل", "قارون", "ناصر", "التمساح"], ans: 0}, {q: "من المعالم التاريخية بالعريش:", opts: ["قلعة العريش", "برج القاهرة", "السد العالي", "معبد إدفو"], ans: 0}, {q: "من المحميات الطبيعية بشمال سيناء محمية:", opts: ["الزرانيق", "وادي الحيتان", "كهف سنور", "وادي الريان"], ans: 0}, {q: "تقع شمال سيناء على ساحل البحر:", opts: ["المتوسط", "الأحمر", "الميت", "العربي"], ans: 0}] }
+    ];
+
+    let activeGovId = 1;
+    let completedGovs = [];
+    let isSpeaking = false;
+    let currentAudioPlayer = null;
+    let currentQuizGov = null;
+    let currentQuestionIndex = 0;
+    let currentScore = 0;
+    let pathSyncRafId = null;
+    let guideReelTimer = null;
+    let govGuideUnlockedByButton = false;
+
+    const INTRO_VIDEO_CANDIDATES = [
+      'character/video_1.mp4',
+      'character/video_0.mp4'
+    ];
+    let introCandidateIdx = 0;
+    let introHasPlayedOnce = false;
+    let introFallbackRafId = null;
+    let introFallbackActive = false;
+
+    function setExploreButtonEnabled(enabled) {
+      const btn = document.getElementById('explore-current-gov-btn');
+      const text = document.getElementById('explore-current-gov-text');
+      if (!btn) return;
+
+      btn.disabled = !enabled;
+      btn.setAttribute('aria-disabled', String(!enabled));
+
+      if (enabled) {
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        if (text) text.textContent = 'استكشف المحافظة الحالية';
+      } else {
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+        if (text) text.textContent = 'انتظر انتهاء المقدمة...';
+      }
+    }
+
+    function scrollToGovernorateSection() {
+      if (!introHasPlayedOnce) return;
+
+      govGuideUnlockedByButton = true;
+
+      const govSection = document.getElementById('active-gov-section');
+      if (govSection) {
+        govSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      playGuideReelForActiveGov();
+    }
+
+    function updateIntroSoundUI() {
+      const video = document.getElementById('intro-video');
+      const icon = document.getElementById('intro-sound-icon');
+      const text = document.getElementById('intro-sound-text');
+      if (!video || !icon || !text) return;
+
+      if (video.muted || video.volume === 0) {
+        icon.className = 'fa-solid fa-volume-xmark';
+        text.textContent = 'تشغيل الصوت';
+      } else {
+        icon.className = 'fa-solid fa-volume-high';
+        text.textContent = 'كتم الصوت';
+      }
+    }
+
+    function hideIntroAudioGate() {
+      const overlay = document.getElementById('intro-audio-gate-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function showIntroAudioGate() {
+      const overlay = document.getElementById('intro-audio-gate-overlay');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+
+    function unlockIntroWithAudio() {
+      const video = document.getElementById('intro-video');
+      if (!video) return;
+      video.muted = false;
+      video.volume = 1;
+      updateIntroSoundUI();
+      video.play().then(() => {
+        hideIntroAudioGate();
+      }).catch(() => {});
+    }
+
+    function toggleIntroSound() {
+      const video = document.getElementById('intro-video');
+      if (!video) return;
+
+      if (introFallbackActive) {
+        startIntroCanvasFallback(5000);
+        return;
+      }
+
+      if (video.ended) {
+        introHasPlayedOnce = false;
+        setExploreButtonEnabled(false);
+        video.currentTime = 0;
+        video.muted = false;
+        video.volume = 1;
+        updateIntroSoundUI();
+        video.play().then(() => hideIntroAudioGate()).catch(() => showIntroAudioGate());
+        return;
+      }
+
+      video.muted = !video.muted;
+      if (!video.muted) video.volume = 1;
+      updateIntroSoundUI();
+      video.play().then(() => {
+        if (!video.muted) hideIntroAudioGate();
+      }).catch(() => {});
+    }
+
+    function startIntroCanvasFallback(durationMs = 5000) {
+      const video = document.getElementById('intro-video');
+      const canvas = document.getElementById('intro-canvas-fallback');
+      if (!canvas) return;
+
+      hideIntroAudioGate();
+      if (video) video.classList.add('hidden');
+      canvas.classList.remove('hidden');
+      introFallbackActive = true;
+      introHasPlayedOnce = false;
+      setExploreButtonEnabled(false);
+
+      const ctx = canvas.getContext('2d');
+      const startTime = performance.now();
+
+      if (introFallbackRafId) cancelAnimationFrame(introFallbackRafId);
+
+      const drawFrame = (now) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / durationMs);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, '#78350f');
+        grad.addColorStop(0.55, '#d97706');
+        grad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = 'rgba(254, 243, 199, 0.25)';
+        ctx.beginPath();
+        ctx.arc(180, 210 + Math.sin(progress * Math.PI * 2) * 14, 88, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(60, 440);
+        ctx.lineTo(185, 290);
+        ctx.lineTo(310, 440);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.moveTo(200, 440);
+        ctx.lineTo(285, 330);
+        ctx.lineTo(355, 440);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('مستكشف مصر', 180, 115);
+
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 18px Cairo, sans-serif';
+        ctx.fillText('مقدمة الرحلة الأثرية', 180, 150);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillRect(40, 560, 280, 10);
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(40, 560, 280 * progress, 10);
+
+        if (progress < 1) {
+          introFallbackRafId = requestAnimationFrame(drawFrame);
+        } else {
+          introHasPlayedOnce = true;
+          setExploreButtonEnabled(true);
+        }
+      };
+
+      introFallbackRafId = requestAnimationFrame(drawFrame);
+    }
+
+    function initIntroSplash() {
+      const video = document.getElementById('intro-video');
+      if (!video) return;
+
+      introHasPlayedOnce = false;
+      setExploreButtonEnabled(false);
+
+      video.loop = false;
+      video.muted = false;
+      video.volume = 1;
+      updateIntroSoundUI();
+
+      const stopAfterFirstPlay = () => {
+        if (introHasPlayedOnce) return;
+        introHasPlayedOnce = true;
+        video.pause();
+        hideIntroAudioGate();
+        updateIntroSoundUI();
+        setExploreButtonEnabled(true);
+      };
+
+      video.addEventListener('ended', stopAfterFirstPlay);
+
+      const tryUnmutedAutoplay = () => {
+        if (introHasPlayedOnce || introFallbackActive) return;
+        video.loop = false;
+        video.muted = false;
+        video.volume = 1;
+        updateIntroSoundUI();
+
+        video.play().then(() => {
+          hideIntroAudioGate();
+          updateIntroSoundUI();
+        }).catch(() => {
+          // نبقي الفيديو غير مكتوم (muted = false) ونطلب تفاعلًا واحدًا لبدء الصوت
+          showIntroAudioGate();
+        });
+      };
+
+      video.addEventListener('error', () => {
+        introCandidateIdx++;
+        if (introCandidateIdx >= INTRO_VIDEO_CANDIDATES.length) {
+          startIntroCanvasFallback(5000);
+          return;
+        }
+        video.src = INTRO_VIDEO_CANDIDATES[introCandidateIdx];
+        video.load();
+        tryUnmutedAutoplay();
+      });
+
+      video.addEventListener('loadedmetadata', tryUnmutedAutoplay, { once: true });
+      tryUnmutedAutoplay();
+    }
+
+    function stopGuideReel() {
+      if (guideReelTimer) {
+        clearTimeout(guideReelTimer);
+        guideReelTimer = null;
+      }
+      const video = document.getElementById('gov-guide-reel-video');
+      if (video) {
+        video.pause();
+        video.currentTime = 0;
+      }
+    }
+
+    function updateGuideReelSoundUI() {
+      const video = document.getElementById('gov-guide-reel-video');
+      const icon = document.getElementById('guide-reel-sound-icon');
+      const text = document.getElementById('guide-reel-sound-text');
+      if (!video || !icon || !text) return;
+
+      if (video.muted) {
+        icon.className = 'fa-solid fa-volume-xmark';
+        text.textContent = 'تشغيل الصوت';
+      } else {
+        icon.className = 'fa-solid fa-volume-high';
+        text.textContent = 'كتم الصوت';
+      }
+    }
+
+    function toggleGuideReelSound() {
+      const video = document.getElementById('gov-guide-reel-video');
+      if (!video) return;
+      video.muted = !video.muted;
+      if (!video.muted) video.volume = 1;
+      updateGuideReelSoundUI();
+      if (govGuideUnlockedByButton) {
+        video.play().catch(() => {});
+      }
+    }
+
+    function playGuideReelForActiveGov() {
+      stopGuideReel();
+      const aside = document.getElementById('gov-guide-reel-aside');
+      const video = document.getElementById('gov-guide-reel-video');
+      if (!aside || !video) return;
+
+      const src = GOV_GUIDE_VIDEOS[activeGovId];
+      if (!src) {
+        aside.classList.add('hidden');
+        aside.classList.remove('flex');
+        video.removeAttribute('src');
+        video.load();
+        return;
+      }
+
+      aside.classList.remove('hidden');
+      aside.classList.add('flex');
+
+      video.src = src;
+      video.load();
+      video.currentTime = 0;
+      video.muted = false;
+      video.volume = 1;
+      updateGuideReelSoundUI();
+
+      // عدم تشغيل فيديو المحافظة إلا بعد الضغط على زر "استكشف المحافظة الحالية"
+      if (!govGuideUnlockedByButton) {
+        video.pause();
+        return;
+      }
+
+      const startSegment = () => {
+        video.currentTime = 0;
+        video.muted = false;
+        video.volume = 1;
+        updateGuideReelSoundUI();
+        video.play().catch(() => {});
+        guideReelTimer = setTimeout(() => {
+          video.pause();
+          video.currentTime = 0;
+        }, GUIDE_VIDEO_DURATION_MS);
+      };
+
+      startSegment();
+    }
+
+    function getGovImageSrc(gov) {
+      try {
+        const customImgs = JSON.parse(localStorage.getItem('egypt_ar_custom_imgs') || '{}');
+        if (customImgs[gov.id]) return customImgs[gov.id];
+      } catch (e) {}
+      return gov.img || gov.fallbackImg;
+    }
+
+    function initApp() {
+      initIntroSplash();
+
+      try {
+        const savedCompleted = JSON.parse(localStorage.getItem('egypt_ar_completed') || '[]');
+        if (Array.isArray(savedCompleted)) {
+          completedGovs = savedCompleted.map(Number).filter(n => n >= 1 && n <= 27);
+        }
+      } catch (e) {
+        completedGovs = [];
+      }
+
+      const savedLastGov = Number(localStorage.getItem('egypt_ar_last_gov') || '1');
+      activeGovId = (savedLastGov >= 1 && savedLastGov <= 27) ? savedLastGov : 1;
+
+      updateHeaderStats();
+      selectGovernorate(activeGovId);
+
+      const container = document.getElementById('path-container');
+      if (container && typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => schedulePathSync());
+        ro.observe(container);
+      }
+    }
+
+    function schedulePathSync() {
+      if (pathSyncRafId) cancelAnimationFrame(pathSyncRafId);
+      pathSyncRafId = requestAnimationFrame(() => {
+        syncCurvedPathToButtons();
+      });
+    }
+
+    function syncCurvedPathToButtons() {
+      const container = document.getElementById('path-container');
+      const svg = document.getElementById('path-svg');
+      const svgLine = document.getElementById('svg-line');
+      if (!container || !svg || !svgLine) return;
+
+      const totalHeight = container.offsetHeight;
+      const totalWidth = container.clientWidth;
+      if (totalHeight <= 0 || totalWidth <= 0) return;
+
+      svg.setAttribute('width', String(totalWidth));
+      svg.setAttribute('height', String(totalHeight));
+      svg.setAttribute('viewBox', `0 0 ${totalWidth} ${totalHeight}`);
+      svg.style.width = `${totalWidth}px`;
+      svg.style.height = `${totalHeight}px`;
+
+      const containerRect = container.getBoundingClientRect();
+      const buttons = Array.from(container.querySelectorAll('.level-btn'));
+      if (buttons.length < 2) {
+        svgLine.setAttribute('d', '');
+        return;
+      }
+
+      const points = buttons.map(btn => {
+        const rect = btn.getBoundingClientRect();
+        return {
+          x: rect.left - containerRect.left + rect.width / 2,
+          y: rect.top - containerRect.top + rect.height / 2
+        };
+      });
+
+      let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+      for (let i = 1; i < points.length; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const midY = (prev.y + curr.y) / 2;
+        d += ` C ${prev.x.toFixed(1)} ${midY.toFixed(1)}, ${curr.x.toFixed(1)} ${midY.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+      }
+      svgLine.setAttribute('d', d);
+    }
+
+    function renderSidebarPath() {
+      const container = document.getElementById('path-container');
+      const svg = document.getElementById('path-svg');
+      if (!container || !svg) return;
+
+      container.querySelectorAll('.level-node-wrapper').forEach(el => el.remove());
+
+      const rowHeight = 68;
+      const paddingV = 24;
+      const totalHeight = governorates.length * rowHeight + paddingV * 2;
+      container.style.height = `${totalHeight}px`;
+      container.style.minHeight = `${totalHeight}px`;
+      container.style.paddingTop = `${paddingV}px`;
+      container.style.paddingBottom = `${paddingV}px`;
+
+      governorates.forEach((gov, index) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'level-node-wrapper relative z-10 flex items-center justify-center w-full shrink-0';
+        wrapper.style.height = `${rowHeight}px`;
+
+        const offsetX = Math.sin(index * 0.85) * 24;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = `${gov.id} - ${gov.name}`;
+
+        const isCompleted = completedGovs.includes(gov.id);
+        const isActive = gov.id === activeGovId;
+
+        btn.className = `level-btn w-11 h-11 rounded-full font-extrabold text-sm flex items-center justify-center shadow border-2 border-white ${
+          isActive
+            ? 'active bg-sky-600 text-white'
+            : isCompleted
+              ? 'completed bg-emerald-500 text-white'
+              : 'bg-white text-slate-700 border-slate-300'
+        }`;
+        btn.style.transform = `translateX(${offsetX}px) scale(${isActive ? 1.15 : 1})`;
+        btn.textContent = gov.id;
+        btn.onclick = () => {
+          selectGovernorate(gov.id);
+          scrollToGovernorateSection();
+        };
+
+        wrapper.appendChild(btn);
+        container.appendChild(wrapper);
+      });
+
+      syncCurvedPathToButtons();
+      schedulePathSync();
+    }
+
+    function renderGovernoratesGrid() {
+      const grid = document.getElementById('governorates-grid');
+      grid.innerHTML = '';
+
+      governorates.forEach(gov => {
+        const isCompleted = completedGovs.includes(gov.id);
+        const isActive = gov.id === activeGovId;
+
+        const card = document.createElement('div');
+        card.className = `bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition cursor-pointer border-2 flex flex-col ${
+          isActive ? 'border-sky-500 ring-2 ring-sky-200' : isCompleted ? 'border-emerald-400' : 'border-slate-100'
+        }`;
+        card.onclick = () => {
+          selectGovernorate(gov.id);
+          scrollToGovernorateSection();
+        };
+
+        card.innerHTML = `
+          <div class="relative h-40 bg-amber-50 overflow-hidden">
+            <img src="${getGovImageSrc(gov)}" alt="${gov.name}" onerror="this.onerror=null; this.src='${gov.fallbackImg}';" class="w-full h-full object-cover hover:scale-105 transition duration-300">
+            <span class="absolute top-2 right-2 bg-slate-900/75 text-white text-xs font-bold px-2.5 py-1 rounded-full backdrop-blur-sm">
+              ${gov.id}
+            </span>
+            ${isCompleted ? `<span class="absolute top-2 left-2 bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full shadow"><i class="fa-solid fa-check"></i> مكتمل</span>` : ''}
+          </div>
+          <div class="p-3.5 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="font-bold text-slate-800 text-base">${gov.name}</h4>
+                <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">${gov.category}</span>
+              </div>
+              <p class="text-xs font-semibold text-amber-700 mt-1 line-clamp-1">${gov.monument}</p>
+            </div>
+            <p class="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed">${gov.desc}</p>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function configureSignLanguageVideo(gov) {
+      const signBox = document.getElementById('sign-language-box');
+      const signVideo = document.getElementById('sign-language-video');
+      const badge = document.getElementById('sign-sync-badge');
+
+      if (!signBox || !signVideo) return;
+
+      signVideo.pause();
+      signVideo.currentTime = 0;
+      signVideo.muted = false;
+      signVideo.volume = 1;
+
+      if (gov && gov.signVideo) {
+        signVideo.src = gov.signVideo;
+        signVideo.load();
+        signBox.classList.remove('hidden');
+        if (badge) badge.textContent = `مجلد sign (${gov.signVideo})`;
+      } else {
+        signVideo.removeAttribute('src');
+        signVideo.load();
+        signBox.classList.add('hidden');
+      }
+    }
+
+    function selectGovernorate(id) {
+      stopAudio();
+      const targetId = Number(id);
+      const gov = governorates.find(g => g.id === targetId) || governorates[0];
+      activeGovId = gov.id;
+      localStorage.setItem('egypt_ar_last_gov', String(activeGovId));
+
+      const isCompleted = completedGovs.includes(gov.id);
+
+      const imgEl = document.getElementById('active-gov-img');
+      imgEl.onerror = function() {
+        this.onerror = null;
+        this.src = gov.fallbackImg;
+      };
+      imgEl.src = getGovImageSrc(gov);
+      imgEl.alt = gov.name;
+
+      document.getElementById('active-gov-level').textContent = `المستوى ${gov.id}`;
+      document.getElementById('active-gov-category').textContent = gov.category;
+      document.getElementById('active-gov-name').textContent = `محافظة ${gov.name}`;
+      document.getElementById('active-monument-name').textContent = gov.monument;
+      document.getElementById('active-gov-desc').textContent = gov.desc;
+
+      playGuideReelForActiveGov();
+      configureSignLanguageVideo(gov);
+
+      const statusBadge = document.getElementById('active-gov-status');
+      if (isCompleted) {
+        statusBadge.className = 'bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full';
+        statusBadge.textContent = 'تم اجتياز المرحلة ✓';
+      } else {
+        statusBadge.className = 'bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full';
+        statusBadge.textContent = 'قيد الاستكشاف';
+      }
+
+      document.getElementById('current-level-display').textContent = gov.id;
+      renderSidebarPath();
+      renderGovernoratesGrid();
+    }
+
+    function goToNextGovernorate(nextId) {
+      closeQuiz();
+      selectGovernorate(nextId);
+      scrollToGovernorateSection();
+    }
+
+    function openResetModal() {
+      stopAudio();
+      document.getElementById('reset-modal').classList.remove('hidden');
+      document.getElementById('reset-modal').classList.add('flex');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+      document.getElementById('reset-modal').classList.remove('flex');
+    }
+
+    function confirmResetAll() {
+      stopAudio();
+      govGuideUnlockedByButton = false;
+      completedGovs = [];
+      localStorage.removeItem('egypt_ar_completed');
+      localStorage.removeItem('egypt_ar_last_gov');
+      localStorage.removeItem('egypt_ar_custom_imgs');
+
+      closeResetModal();
+      closeQuiz();
+      updateHeaderStats();
+      selectGovernorate(1);
+    }
+
+    function toggleAudio() {
+      if (isSpeaking) {
+        stopAudio();
+        return;
+      }
+
+      const gov = governorates.find(g => g.id === activeGovId);
+      if (!gov) return;
+
+      const signVideo = document.getElementById('sign-language-video');
+
+      if (gov.audio) {
+        const audio = new Audio(gov.audio);
+        currentAudioPlayer = audio;
+
+        audio.onplay = () => {
+          if (currentAudioPlayer !== audio) return;
+          isSpeaking = true;
+          setPlayingButtonState();
+          if (gov.signVideo && signVideo) {
+            signVideo.muted = false;
+            signVideo.volume = 1;
+            signVideo.play().catch(() => {});
+          }
+        };
+
+        audio.onended = () => {
+          if (currentAudioPlayer !== audio) return;
+          resetAudioButton();
+        };
+
+        audio.onerror = () => {
+          if (currentAudioPlayer !== audio) return;
+          currentAudioPlayer = null;
+          speakWithTTS(gov);
+        };
+
+        audio.play().catch(() => {
+          if (currentAudioPlayer !== audio) return;
+          currentAudioPlayer = null;
+          speakWithTTS(gov);
+        });
+        return;
+      }
+
+      speakWithTTS(gov);
+    }
+
+    function speakWithTTS(gov) {
+      if (!('speechSynthesis' in window)) {
+        return;
+      }
+
+      const signVideo = document.getElementById('sign-language-video');
+      const textToSpeak = `مرحباً في محافظة ${gov.name}، لدينا هنا معالم سياحية مثل ${gov.landmarksGreeting}، استمعوا للشرح الصوتي واجتازوا المرحلة بتفوق. ${gov.desc}`;
+      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      utterance.lang = 'ar-EG';
+      utterance.rate = 0.95;
+
+      utterance.onstart = () => {
+        isSpeaking = true;
+        setPlayingButtonState();
+        if (gov.signVideo && signVideo) {
+          signVideo.muted = false;
+          signVideo.volume = 1;
+          signVideo.play().catch(() => {});
+        }
+      };
+
+      utterance.onend = utterance.onerror = () => {
+        resetAudioButton();
+      };
+
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function setPlayingButtonState() {
+      document.getElementById('audio-icon').className = 'fa-solid fa-stop';
+      document.getElementById('audio-text').textContent = 'إيقاف الشرح الصوتي';
+      document.getElementById('audio-btn').classList.replace('bg-sky-600', 'bg-rose-600');
+      document.getElementById('audio-btn').classList.replace('hover:bg-sky-700', 'hover:bg-rose-700');
+    }
+
+    function stopAudio() {
+      const player = currentAudioPlayer;
+      currentAudioPlayer = null;
+      if (player) {
+        player.onerror = null;
+        player.onended = null;
+        player.onplay = null;
+        player.pause();
+        player.currentTime = 0;
+      }
+      const signVideo = document.getElementById('sign-language-video');
+      if (signVideo) {
+        signVideo.pause();
+        signVideo.currentTime = 0;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      resetAudioButton();
+    }
+
+    function resetAudioButton() {
+      isSpeaking = false;
+      currentAudioPlayer = null;
+      const icon = document.getElementById('audio-icon');
+      const text = document.getElementById('audio-text');
+      const btn = document.getElementById('audio-btn');
+      if (icon) icon.className = 'fa-solid fa-volume-high';
+      if (text) text.textContent = 'استمع للشرح الصوتي';
+      if (btn) {
+        btn.classList.replace('bg-rose-600', 'bg-sky-600');
+        btn.classList.replace('hover:bg-rose-700', 'hover:bg-sky-700');
+      }
+    }
+
+    function startQuiz() {
+      stopAudio();
+      stopGuideReel();
+      currentQuizGov = governorates.find(g => g.id === activeGovId);
+      if (!currentQuizGov) return;
+
+      currentQuestionIndex = 0;
+      currentScore = 0;
+
+      document.getElementById('quiz-gov-title').textContent = `اختبار محافظة ${currentQuizGov.name}`;
+      document.getElementById('quiz-feedback').classList.add('hidden');
+      document.getElementById('quiz-modal').classList.remove('hidden');
+      document.getElementById('quiz-modal').classList.add('flex');
+
+      renderQuestion();
+    }
+
+    function closeQuiz() {
+      document.getElementById('quiz-modal').classList.add('hidden');
+      document.getElementById('quiz-modal').classList.remove('flex');
+    }
+
+    function renderQuestion() {
+      const qData = currentQuizGov.questions[currentQuestionIndex];
+      document.getElementById('q-num').textContent = currentQuestionIndex + 1;
+      document.getElementById('q-score').textContent = `الدرجة الحالية: ${currentScore}/100`;
+      document.getElementById('q-progress').style.width = `${((currentQuestionIndex + 1) / 5) * 100}%`;
+      document.getElementById('question-text').textContent = qData.q;
+
+      const optionsContainer = document.getElementById('options-container');
+      optionsContainer.innerHTML = '';
+      const feedback = document.getElementById('quiz-feedback');
+      feedback.classList.add('hidden');
+
+      qData.opts.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-right p-3.5 rounded-xl border-2 border-slate-200 hover:border-sky-500 hover:bg-sky-50 font-semibold text-sm text-slate-700 transition';
+        btn.textContent = opt;
+        btn.onclick = () => handleAnswer(idx, btn);
+        optionsContainer.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(selectedIndex, selectedBtn) {
+      const qData = currentQuizGov.questions[currentQuestionIndex];
+      const buttons = document.getElementById('options-container').querySelectorAll('button');
+      buttons.forEach(b => b.disabled = true);
+
+      const feedback = document.getElementById('quiz-feedback');
+      feedback.classList.remove('hidden');
+
+      if (selectedIndex === qData.ans) {
+        currentScore += 20;
+        selectedBtn.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+        feedback.className = 'mt-4 p-3 rounded-xl text-center font-bold text-sm bg-emerald-100 text-emerald-800';
+        feedback.textContent = 'إجابة صحيحة! أحسنت (+20 درجة)';
+      } else {
+        selectedBtn.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+        buttons[qData.ans].classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+        feedback.className = 'mt-4 p-3 rounded-xl text-center font-bold text-sm bg-rose-100 text-rose-800';
+        feedback.textContent = `إجابة خاطئة! الصحيح هو: ${qData.opts[qData.ans]}`;
+      }
+
+      document.getElementById('q-score').textContent = `الدرجة الحالية: ${currentScore}/100`;
+
+      setTimeout(() => {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < currentQuizGov.questions.length) {
+          renderQuestion();
+        } else {
+          finishQuiz();
+        }
+      }, 1100);
+    }
+
+    function finishQuiz() {
+      const optionsContainer = document.getElementById('options-container');
+      const feedback = document.getElementById('quiz-feedback');
+      optionsContainer.innerHTML = '';
+
+      if (currentScore === 100) {
+        if (!completedGovs.includes(currentQuizGov.id)) {
+          completedGovs.push(currentQuizGov.id);
+          localStorage.setItem('egypt_ar_completed', JSON.stringify(completedGovs));
+        }
+        updateHeaderStats();
+        renderSidebarPath();
+        renderGovernoratesGrid();
+
+        feedback.className = 'mt-2 p-4 rounded-xl text-center font-bold text-base bg-emerald-100 text-emerald-800';
+        feedback.innerHTML = `🎉 مبروك! حصلت على 100/100 واجتزت مستوى محافظة ${currentQuizGov.name} بنجاح!`;
+
+        const nextId = currentQuizGov.id < 27 ? currentQuizGov.id + 1 : 1;
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl mt-3 transition';
+        nextBtn.textContent = currentQuizGov.id < 27 ? 'الانتقال للمرحلة التالية ←' : 'إغلاق والعودة للبداية';
+        nextBtn.onclick = () => goToNextGovernorate(nextId);
+        optionsContainer.appendChild(nextBtn);
+      } else {
+        feedback.className = 'mt-2 p-4 rounded-xl text-center font-bold text-sm bg-amber-100 text-amber-900';
+        feedback.innerHTML = `حصلت على ${currentScore}/100. يجب الحصول على 100/100 لاجتياز المرحلة!`;
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 rounded-xl mt-3 transition';
+        retryBtn.textContent = 'إعادة الاختبار الآن';
+        retryBtn.onclick = () => startQuiz();
+        optionsContainer.appendChild(retryBtn);
+      }
+    }
+
+    function updateHeaderStats() {
+      document.getElementById('completed-count').textContent = completedGovs.length;
+    }
+
+    window.addEventListener('resize', schedulePathSync);
+    window.onload = initApp;
+  </script>
+</body>
+</html>
